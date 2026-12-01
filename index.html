@@ -139,6 +139,9 @@ body{background:var(--ink);color:var(--ivory);font-family:var(--body);overflow:h
 .tcode b{display:block;font-family:var(--display);font-size:34px;letter-spacing:.18em;color:var(--gold-hi)}
 .rank .you{font-size:11px;color:var(--ink);background:var(--gold-hi);border-radius:999px;padding:1px 8px;margin-inline-start:6px}
 .rank .host{font-size:11px;color:var(--gold-hi);border:1px solid var(--line);border-radius:999px;padding:1px 8px;margin-inline-start:6px}
+.txt.miss,.names input.miss{border-color:#e8836b;box-shadow:0 0 0 2px rgba(232,131,107,.25)}
+.err{font-size:12px;color:#f2a693;text-align:start}
+.names input::placeholder,.txt::placeholder{color:rgba(245,239,224,.4)}
 .nm .tag{font-size:9px;opacity:.75;margin-inline-start:3px}
 .row.left .nm,.row.left .fr{opacity:.4}
 @media (prefers-reduced-motion:reduce){.toast.show{animation:none}}
@@ -192,16 +195,17 @@ body{background:var(--ink);color:var(--ivory);font-family:var(--body);overflow:h
         <div class="field">
           <label>أسماء اللاعبين</label>
           <div class="names" id="names">
-            <input id="name1" maxlength="12" value="لاعب 1" aria-label="اسم اللاعب 1">
-            <input id="name2" maxlength="12" value="لاعب 2" aria-label="اسم اللاعب 2" hidden>
-            <input id="name3" maxlength="12" value="لاعب 3" aria-label="اسم اللاعب 3" hidden>
-            <input id="name4" maxlength="12" value="لاعب 4" aria-label="اسم اللاعب 4" hidden>
+            <input id="name1" maxlength="12" value="" placeholder="اسم اللاعب الأول" autocomplete="off" aria-label="اسم اللاعب الأول">
+            <input id="name2" maxlength="12" value="" placeholder="اسم اللاعب الثاني" autocomplete="off" aria-label="اسم اللاعب الثاني" hidden>
+            <input id="name3" maxlength="12" value="" placeholder="اسم اللاعب الثالث" autocomplete="off" aria-label="اسم اللاعب الثالث" hidden>
+            <input id="name4" maxlength="12" value="" placeholder="اسم اللاعب الرابع" autocomplete="off" aria-label="اسم اللاعب الرابع" hidden>
           </div>
+          <div class="err" id="namesErr" hidden>اكتب اسم كل لاعب قبل بدء المباراة.</div>
         </div>
       </div>
 
       <div class="panel" id="pCpu" hidden>
-        <div class="field"><label for="cpuName">اسمك</label><input class="txt" id="cpuName" maxlength="12" value="لاعب 1"></div>
+        <div class="field"><label for="cpuName">اسمك</label><input class="txt" id="cpuName" maxlength="12" value="" placeholder="اكتب اسمك" autocomplete="off"><div class="err" id="cpuErr" hidden>اكتب اسمك قبل بدء المباراة.</div></div>
         <div class="field">
           <label id="lvlLbl">مستوى الكمبيوتر</label>
           <div class="cnt three" role="group" aria-labelledby="lvlLbl" id="lvl">
@@ -213,7 +217,7 @@ body{background:var(--ink);color:var(--ivory);font-family:var(--body);overflow:h
       </div>
 
       <div class="panel" id="pOnline" hidden>
-        <div class="field"><label for="onName">اسمك في المباراة</label><input class="txt" id="onName" maxlength="12" value="لاعب"></div>
+        <div class="field"><label for="onName">اسمك في المباراة</label><input class="txt" id="onName" maxlength="12" value="" placeholder="اكتب اسمك" autocomplete="off"><div class="err" id="onErr" hidden>اكتب اسمك أولاً ليعرفك اللاعبون.</div></div>
         <div class="note" id="onUnavail" hidden>تعذّر تحميل خدمة اللعب أونلاين. تأكد من اتصالك بالإنترنت ثم أعد فتح الصفحة.</div>
         <div class="note" id="onWait">جارٍ الاتصال بالصالة…</div>
         <div id="onLobby" hidden class="panel">
@@ -642,6 +646,16 @@ function burst(n){ if(matchMedia('(prefers-reduced-motion: reduce)').matches) n=
   const cols=['#f3d98f','#d6ab4f','#f5efe0','#145c3f','#2f9a68'];
   for(let i=0;i<n;i++) confetti.push({x:W/2+(Math.random()-.5)*W*.3,y:H*.38,vx:(Math.random()-.5)*520,vy:-200-Math.random()*420,r:Math.random()*6.28,vr:(Math.random()-.5)*12,c:cols[i%cols.length],life:2+Math.random(),w:5+Math.random()*5});}
 
+/* ---------- names ---------- */
+function needName(inputs,errId){
+  let first=null; inputs.forEach(i=>{const miss=!i.value.trim(); i.classList.toggle('miss',miss); if(miss&&!first) first=i;});
+  $('#'+errId).hidden=!first; if(first) first.focus(); return !first;
+}
+['name1','name2','name3','name4','cpuName','onName'].forEach(id=>$('#'+id).addEventListener('input',e=>{e.target.classList.remove('miss');}));
+function saveNames(){try{const o={}; ['name1','name2','name3','name4','cpuName','onName'].forEach(id=>o[id]=$('#'+id).value.trim()); localStorage.setItem('ftaBowlNames',JSON.stringify(o));}catch(e){}}
+function loadNames(){try{const o=JSON.parse(localStorage.getItem('ftaBowlNames')||'{}'); for(const k in o) if(typeof o[k]==='string'&&$('#'+k)) $('#'+k).value=o[k].slice(0,12);}catch(e){}}
+loadNames();
+
 /* ---------- game flow ---------- */
 let count=1;
 function pick(groupSel,btn){document.querySelectorAll(groupSel+' button').forEach(x=>x.setAttribute('aria-pressed',String(x===btn)));}
@@ -660,12 +674,14 @@ function beginGame(list){
   $('#startScreen').hidden=true; $('#endScreen').hidden=true; cur=-1; nextTurn();
 }
 function startLocal(){
-  sfx.init();
+  if(mode==='cpu'){ if(!needName([$('#cpuName')],'cpuErr')) return; }
+  else { const ins=[]; for(let i=1;i<=count;i++) ins.push($('#name'+i)); if(!needName(ins,'namesErr')) return; }
+  saveNames(); sfx.init();
   if(mode==='cpu'){
-    const me=$('#cpuName').value.trim()||'لاعب 1';
+    const me=$('#cpuName').value.trim();
     beginGame([{name:me,rolls:[]},{name:`الكمبيوتر (${LVL[cpuLevel]})`,rolls:[],cpu:true}]);
   } else {
-    const l=[]; for(let i=1;i<=count;i++){const v=$('#name'+i).value.trim()||('لاعب '+i); l.push({name:v,rolls:[]});}
+    const l=[]; for(let i=1;i<=count;i++){const v=$('#name'+i).value.trim(); l.push({name:v,rolls:[]});}
     beginGame(l);
   }
 }
@@ -698,7 +714,7 @@ const net={room:null,user:null,table:null,code:'',myPeer:null,shotN:0,shot:null,
     try{
       const [room,user]=await Promise.all([claude.use('room'),claude.use('user')]);
       this.room=room; this.user=user;
-      if(user){const me=await user.me(); if(me.name&&$('#onName').value==='لاعب') $('#onName').value=me.name.split(' ')[0].slice(0,12);}
+      if(user){const me=await user.me(); if(me.name&&!$('#onName').value.trim()) $('#onName').value=me.name.split(' ')[0].slice(0,12);}
     }catch(e){this.room=null;}
     $('#onWait').hidden=true;
     if(!this.room){$('#onUnavail').hidden=false;return;}
@@ -722,7 +738,7 @@ const net={room:null,user:null,table:null,code:'',myPeer:null,shotN:0,shot:null,
       const row=document.createElement('div'); row.className='tbl';
       const s=document.createElement('span'); s.textContent=`طاولة ${String(p.presence.name||'لاعب').slice(0,12)}`;
       const sm=document.createElement('small'); sm.textContent=`${Math.min(8,+tb.n||1)} لاعب · ${code}`; s.append(sm);
-      const b=document.createElement('button'); b.type='button'; b.textContent='انضم'; b.onclick=()=>this.joinTable(code,false);
+      const b=document.createElement('button'); b.type='button'; b.textContent='انضم'; b.onclick=()=>{ if(needName([$('#onName')],'onErr')){saveNames(); this.joinTable(code,false);} };
       row.append(s,b); list.append(row);
     }
   },
@@ -824,9 +840,9 @@ const net={room:null,user:null,table:null,code:'',myPeer:null,shotN:0,shot:null,
     throwBall(num(sh.s,4,11),num(sh.a,-0.07,0.07),num(sh.h,-1.2,1.2),num(sh.seed,0,2**31)|0,true);
   }
 };
-$('#createTbl').onclick=()=>net.createTable();
-$('#joinCode').onclick=()=>net.joinTable($('#codeIn').value,false);
-$('#codeIn').addEventListener('keydown',e=>{if(e.key==='Enter') net.joinTable($('#codeIn').value,false);});
+$('#createTbl').onclick=()=>{ if(needName([$('#onName')],'onErr')){saveNames(); net.createTable();} };
+$('#joinCode').onclick=()=>{ if(needName([$('#onName')],'onErr')){saveNames(); net.joinTable($('#codeIn').value,false);} };
+$('#codeIn').addEventListener('keydown',e=>{if(e.key==='Enter') $('#joinCode').click();});
 $('#leaveTbl').onclick=()=>net.leaveTable();
 $('#hostStart').onclick=()=>net.hostStartGame();
 $('#onName').addEventListener('change',()=>{ if(net.room) net.room.presence({name:net.myName()}).catch(()=>{}); if(net.table) net.table.presence({name:net.myName()}).catch(()=>{}); });
@@ -1105,7 +1121,7 @@ function loop(t){const dt=Math.min(0.033,(t-lastT)/1000); lastT=t; update(dt); r
 
 /* ---------- boot: demo rack behind the menu ---------- */
 showBest();
-players=[{name:'لاعب 1',rolls:[]}];
+players=[{name:'اللاعب',rolls:[]}];
 pins=RACK.map((r,i)=>mkPin(i,false)); resetBall();
 renderBoard(); $('#chip').innerHTML='<b>جاهز</b> · اختر طريقة اللعب وابدأ';
 requestAnimationFrame(loop);
